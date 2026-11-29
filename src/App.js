@@ -1,4 +1,5 @@
 /* eslint-disable */
+import { filtrarInforme } from "./informe";
 import React, { useState, useEffect } from "react";
 import { db } from "./firebase";
 import {
@@ -138,6 +139,10 @@ export default function App() {
     return `${a.getFullYear()}-${String(a.getMonth() + 1).padStart(2, "0")}`;
   });
   const [buscarNegocioEdicion, setBuscarNegocioEdicion] = useState("todos");
+
+  const [periodoInforme, setPeriodoInforme] = useState("todos");
+  const [desdeInforme, setDesdeInforme] = useState("");
+  const [hastaInforme, setHastaInforme] = useState("");
 
   // ── Evolución Anual ────────────────────────────────────────────────────────
   const [anioEvolucion, setAnioEvolucion] = useState(() => new Date().getFullYear());
@@ -388,27 +393,13 @@ export default function App() {
 
   // ─── EXPORTACIÓN EXCEL ────────────────────────────────────────────────────
   const exportarTablaAExcel = () => {
-    const datosParaExcel = [];
-    Object.entries(
-      registrosFiltrados.sort((a, b) => {
-        const [da, ma, aa] = a.fecha.split("/").map(Number);
-        const [db2, mb, ab] = b.fecha.split("/").map(Number);
-        return new Date(`${ab}-${mb}-${db2}`) - new Date(`${aa}-${ma}-${da}`);
-      }).reduce((acc, reg) => {
-        if (!acc[reg.negocio]) acc[reg.negocio] = [];
-        acc[reg.negocio].push(reg);
-        return acc;
-      }, {})
-    ).forEach(([neg, regs]) => {
-      datosParaExcel.push([neg]);
-      datosParaExcel.push(["Fecha", "Negocio", ...mediosTodos, "Total del Día"]);
-      regs.forEach(r => {
-        datosParaExcel.push([r.fecha, r.negocio, ...mediosTodos.map(m => r[m] || 0), r.totalDia]);
-      });
-      const subtotales = mediosTodos.map(medio => regs.reduce((acc, r) => acc + parseInt(r[medio] || 0), 0));
-      datosParaExcel.push(["", "Subtotal", ...subtotales, regs.reduce((acc, r) => acc + parseInt(r.totalDia || 0), 0)]);
-      datosParaExcel.push([]);
-    });
+    const filas = obtenerRegistrosInforme();
+    const datosParaExcel = [
+      ["Informe de cajas", etiquetaPeriodoInforme(), buscarNegocioEdicion === "todos" ? "Todos los negocios" : buscarNegocioEdicion],
+      ["Fecha", "Negocio", ...mediosTodos, "Total del Día"],
+      ...filas.map(r => [r.fecha, r.negocio, ...mediosTodos.map(m => Number(r[m] || 0)), Number(r.totalDia || 0)]),
+      ["", "TOTAL", ...mediosTodos.map(m => filas.reduce((sum, r) => sum + Number(r[m] || 0), 0)), filas.reduce((sum, r) => sum + Number(r.totalDia || 0), 0)]
+    ];
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.aoa_to_sheet(datosParaExcel);
     XLSX.utils.book_append_sheet(wb, ws, "Registros");
@@ -418,29 +409,10 @@ export default function App() {
 
   // ─── EXPORTACIÓN A PDF POR EMPRESA ────────────────────────────────────────
   const exportarPdfEmpresa = (negocioSel, mesAnioStr) => {
-    let anio, mes;
-    if (mesAnioStr && mesAnioStr.includes("-")) {
-      [anio, mes] = mesAnioStr.split("-").map(Number);
-    } else {
-      const ahora = new Date();
-      anio = ahora.getFullYear();
-      mes = ahora.getMonth() + 1;
-    }
-
-    const nombreMes = NOMBRES_MESES[mes - 1] || "";
+    const nombreMes = etiquetaPeriodoInforme();
+    const anio = "";
     const negocioNombre = negocioSel && negocioSel !== "todos" ? negocioSel : "Todas las Empresas";
-
-    const registrosPeriodo = registros.filter(r => {
-      const [d, m, a] = r.fecha.split("/").map(Number);
-      const matchNeg = !negocioSel || negocioSel === "todos" || r.negocio === negocioSel;
-      return m === mes && a === anio && matchNeg;
-    });
-
-    registrosPeriodo.sort((a, b) => {
-      const [da] = a.fecha.split("/").map(Number);
-      const [db2] = b.fecha.split("/").map(Number);
-      return da - db2;
-    });
+    const registrosPeriodo = obtenerRegistrosInforme();
 
     const mediosAmostrar = negocioSel && negocioSel !== "todos" && mediosPorNegocio[negocioSel]
       ? mediosPorNegocio[negocioSel]
@@ -462,6 +434,7 @@ export default function App() {
     const promedioDiario = cantDias > 0 ? Math.round(totalGeneralMes / cantDias) : 0;
 
     const win = window.open("", "_blank");
+    if (!win) { window.alert("Permití las ventanas emergentes para abrir el reporte PDF."); return; }
     win.document.write(`
       <!DOCTYPE html>
       <html>
@@ -485,6 +458,9 @@ export default function App() {
           tr:nth-child(even) { background: #f8fafc; }
           .total-row { background: #e2e8f0 !important; font-weight: 800; font-size: 13px; }
           .text-right { text-align: right; }
+          @page { size: A3 landscape; margin: 10mm; }
+          thead { display: table-header-group; }
+          tr { break-inside: avoid; }
           @media print {
             body { padding: 0; }
             .no-print { display: none; }
@@ -809,20 +785,14 @@ export default function App() {
     );
   }
 
-  // Helper para obtener registros de un mes/año
-  const obtenerRegistrosMesAnio = (mesAnioStr, negocioSel) => {
-    if (!mesAnioStr || !mesAnioStr.includes("-")) return [];
-    const [anio, mes] = mesAnioStr.split("-").map(Number);
-    return registros.filter(r => {
-      const [d, m, a] = r.fecha.split("/").map(Number);
-      const matchNeg = !negocioSel || negocioSel === "todos" || r.negocio === negocioSel;
-      return m === mes && a === anio && matchNeg;
-    }).sort((a, b) => {
-      const [da] = a.fecha.split("/").map(Number);
-      const [db2] = b.fecha.split("/").map(Number);
-      return db2 - da; // Más reciente primero
-    });
-  };
+  const etiquetaPeriodoInforme = () => periodoInforme === "todos" ? "Todo el historial"
+    : periodoInforme === "mes" ? buscarMesAnioEdicion
+    : `${desdeInforme || "Inicio"} al ${hastaInforme || "Última carga"}`;
+
+  const obtenerRegistrosInforme = () => filtrarInforme(registros, {
+    periodo: periodoInforme, mes: buscarMesAnioEdicion, desde: desdeInforme,
+    hasta: hastaInforme, negocio: buscarNegocioEdicion, permitidos: negociosPermitidos
+  });
 
   // Helper para evolución anual por mes
   const calcularEvolucionAnual = (anio, negSel) => {
@@ -941,7 +911,7 @@ export default function App() {
           <p style={{ fontSize: 12, color: t.textoSuave, margin: 0 }}>
             {seccionActiva === "dashboard" && "Resumen General"}
             {seccionActiva === "carga" && "Carga de Datos"}
-            {seccionActiva === "editar" && "Edición Histórica y PDF"}
+            {seccionActiva === "editar" && "Informes de cajas"}
             {seccionActiva === "evolucion" && "Evolución Anual"}
             {seccionActiva === "informes" && "Análisis Diario y Semanal"}
           </p>
@@ -1222,13 +1192,24 @@ export default function App() {
         {seccionActiva === "editar" && (
           <div>
             <div style={S.card}>
-              <h3 style={S.sectionTitle}>📅 Consulta y Edición Histórica de Meses Anteriores</h3>
+              <h3 style={S.sectionTitle}>📋 Informe completo de cajas</h3>
               <p style={{ fontSize: 13, color: t.textoSuave, marginBottom: 16 }}>
-                Seleccioná el Mes/Año y el Negocio para revisar todas las cargas diarias, modificar importes erróneos o generar el reporte en PDF.
+                Todas las cargas de todos los días, con el detalle por negocio y medio de pago. Podés acotar el período y exportar el mismo listado a PDF o Excel.
               </p>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                <div>
+              <label style={S.label} htmlFor="periodo-informe">Período</label>
+              <select id="periodo-informe" style={S.select} value={periodoInforme} onChange={e => setPeriodoInforme(e.target.value)}>
+                <option value="todos">Todo el historial</option>
+                <option value="mes">Un mes</option>
+                <option value="rango">Rango de fechas</option>
+              </select>
+              {periodoInforme === "rango" && <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+                <label style={S.label}>Desde<input aria-label="Desde" type="date" style={S.input} value={desdeInforme} onChange={e => setDesdeInforme(e.target.value)} /></label>
+                <label style={S.label}>Hasta<input aria-label="Hasta" type="date" style={S.input} value={hastaInforme} onChange={e => setHastaInforme(e.target.value)} /></label>
+              </div>}
+              {periodoInforme === "rango" && desdeInforme && hastaInforme && desdeInforme > hastaInforme && <p role="alert">La fecha desde debe ser anterior o igual a la fecha hasta.</p>}
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10 }}>
+                <div hidden={periodoInforme !== "mes"}>
                   <label style={S.label}>Mes / Año</label>
                   <input
                     type="month"
@@ -1270,7 +1251,9 @@ export default function App() {
 
             {/* Listado completo de cargas del mes seleccionado */}
             {(() => {
-              const registrosDelMes = obtenerRegistrosMesAnio(buscarMesAnioEdicion, buscarNegocioEdicion);
+              const registrosDelMes = obtenerRegistrosInforme();
+              const dias = [...new Set(registrosDelMes.map(r => r.fecha))];
+              const mediosInforme = buscarNegocioEdicion !== "todos" ? mediosPorNegocio[buscarNegocioEdicion] || mediosTodos : mediosTodos;
               const totalMesConsolidado = registrosDelMes.reduce((acc, r) => acc + parseInt(r.totalDia || 0), 0);
 
               return (
@@ -1284,9 +1267,20 @@ export default function App() {
                     </span>
                   </div>
 
+                  <p style={{ color: t.textoSuave }}>{etiquetaPeriodoInforme()} · {dias.length} días con cargas</p>
+                  <details style={{ marginBottom: 16 }} open>
+                    <summary style={{ cursor: "pointer", fontWeight: 700 }}>Totales por día</summary>
+                    <div style={{ overflowX: "auto" }}><table style={S.tabla}>
+                      <thead><tr><th style={S.th}>Fecha</th><th style={S.th}>Cargas</th><th style={S.th}>Total</th></tr></thead>
+                      <tbody>{dias.map((fecha, i) => {
+                        const cargas = registrosDelMes.filter(r => r.fecha === fecha);
+                        return <tr key={fecha}><td style={S.td(i % 2 === 0)}>{fecha}</td><td style={S.td(i % 2 === 0)}>{cargas.length}</td><td style={S.td(i % 2 === 0)}>{formatoMoneda(cargas.reduce((sum, r) => sum + Number(r.totalDia || 0), 0))}</td></tr>;
+                      })}</tbody>
+                    </table></div>
+                  </details>
                   {registrosDelMes.length === 0 ? (
                     <p style={{ textAlign: "center", color: t.textoSuave, padding: "20px 0" }}>
-                      No hay datos registrados para el mes y negocio seleccionado.
+                      No hay cargas para el período y negocio seleccionados.
                     </p>
                   ) : (
                     <div style={{ overflowX: "auto" }}>
@@ -1326,6 +1320,11 @@ export default function App() {
                             </tr>
                           ))}
                         </tbody>
+                        <tfoot><tr>
+                          <th style={S.th} colSpan={2}>TOTAL</th>
+                          {mediosInforme.map(m => <th key={m} style={S.th}>{formatoMoneda(registrosDelMes.reduce((sum, r) => sum + Number(r[m] || 0), 0))}</th>)}
+                          <th style={S.th}>{formatoMoneda(totalMesConsolidado)}</th><th style={S.th}></th>
+                        </tr></tfoot>
                       </table>
                     </div>
                   )}
@@ -1572,7 +1571,7 @@ export default function App() {
         {[
           { id: "dashboard", icon: "🏠", label: "Inicio" },
           { id: "carga", icon: "📅", label: "Carga" },
-          { id: "editar", icon: "✏️", label: "Editar/PDF" },
+          { id: "editar", icon: "📋", label: "Informes" },
           { id: "evolucion", icon: "📈", label: "Anual" },
           { id: "informes", icon: "📊", label: "Análisis" },
         ].map(({ id, icon, label }) => (
