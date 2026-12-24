@@ -1,14 +1,17 @@
 /* eslint-disable */
 import { filtrarInforme } from "./informe";
 import React, { useState, useEffect } from "react";
-import { db } from "./firebase";
+import { auth, db } from "./firebase";
+import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import {
   collection,
   addDoc,
   getDocs,
   deleteDoc,
   doc,
-  updateDoc
+  updateDoc,
+  query,
+  where
 } from "firebase/firestore";
 
 import {
@@ -74,9 +77,13 @@ const TEMAS = {
 };
 
 // ─── Credenciales ─────────────────────────────────────────────────────────────
-const USUARIOS = {
-  admin: { password: "11998844", rol: "admin" },
-  pame: { password: "Castresana2020", rol: "cargador" },
+// Las claves viven en Firebase Authentication, nunca acá. El usuario "admin" entra
+// como admin@intranet.castresana.com.ar. Los permisos reales están en firestore.rules.
+const DOMINIO_USUARIOS = "@intranet.castresana.com.ar";
+const ROLES = { admin: "admin", pame: "cargador" };
+const rolDeEmail = (email) => {
+  const e = (email || "").toLowerCase();
+  return e.endsWith(DOMINIO_USUARIOS) ? ROLES[e.slice(0, -DOMINIO_USUARIOS.length)] : undefined;
 };
 
 const NEGOCIOS_CARGADOR = ["Felizcitas", "Athlon 107", "Athlon 24"];
@@ -94,6 +101,40 @@ export default function App() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [rolActual, setRolActual] = useState("");
+  const [authListo, setAuthListo] = useState(false);
+  const [entrando, setEntrando] = useState(false);
+
+  // Firebase recuerda la sesión en este navegador: al abrir otra pestaña no pide entrar de nuevo.
+  useEffect(() => onAuthStateChanged(auth, (user) => {
+    const rol = user ? rolDeEmail(user.email) : undefined;
+    setRolActual(rol || "");
+    setIsLoggedIn(!!rol);
+    if (!rol) setRegistros([]);
+    setAuthListo(true);
+  }), []);
+
+  const entrar = async () => {
+    if (entrando) return;
+    const usuario = username.trim().toLowerCase();
+    if (!ROLES[usuario] || !password) { alert("Usuario o contraseña incorrectos"); return; }
+    setEntrando(true);
+    try {
+      await signInWithEmailAndPassword(auth, usuario + DOMINIO_USUARIOS, password);
+      setPassword("");
+    } catch (error) {
+      if (error.code === "auth/network-request-failed") alert("No hay conexión. Probá de nuevo.");
+      else if (error.code === "auth/too-many-requests") alert("Demasiados intentos. Esperá unos minutos y probá de nuevo.");
+      else if (["auth/invalid-credential", "auth/wrong-password", "auth/user-not-found"].includes(error.code)) alert("Usuario o contraseña incorrectos");
+      else alert(`No se pudo iniciar sesión (${error.code || "error desconocido"}).`);
+    } finally {
+      setEntrando(false);
+    }
+  };
+
+  const salir = async () => {
+    setUsername(""); setPassword("");
+    await signOut(auth);
+  };
 
   // ── Tema ──────────────────────────────────────────────────────────────────
   const [modoOscuro, setModoOscuro] = useState(() => {
@@ -205,8 +246,19 @@ export default function App() {
 
   // ─── Carga de datos ───────────────────────────────────────────────────────
   const cargarRegistros = async () => {
-    const snapshot = await getDocs(collection(db, "registros"));
-    const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    // El cargador solo tiene permiso para sus negocios: se piden de a uno para respetar las reglas.
+    const col = collection(db, "registros");
+    let docs;
+    try {
+      const partes = rolActual === "cargador"
+        ? await Promise.all(NEGOCIOS_CARGADOR.map(n => getDocs(query(col, where("negocio", "==", n)))))
+        : [await getDocs(col)];
+      docs = partes.flatMap(p => p.docs);
+    } catch (error) {
+      alert(`❌ No se pudieron cargar los registros (${error.code || "error"}).`);
+      return;
+    }
+    const data = docs.map(doc => ({ id: doc.id, ...doc.data() }));
 
     const agrupado = {};
     data.forEach(r => {
@@ -739,6 +791,14 @@ export default function App() {
   };
 
   // ─── Login ────────────────────────────────────────────────────────────────
+  if (!authListo) {
+    return (
+      <div style={{ ...S.app, display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <p style={{ color: t.textoSuave }}>Cargando…</p>
+      </div>
+    );
+  }
+
   if (!isLoggedIn) {
     return (
       <div style={{ ...S.app, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
@@ -760,25 +820,10 @@ export default function App() {
             type="password"
             value={password}
             onChange={e => setPassword(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === "Enter") {
-                const usuario = USUARIOS[username.toLowerCase()];
-                if (usuario && usuario.password === password) {
-                  setIsLoggedIn(true); setRolActual(usuario.rol);
-                } else { alert("Usuario o contraseña incorrectos"); }
-              }
-            }}
+            onKeyDown={e => { if (e.key === "Enter") entrar(); }}
           />
-          <button
-            style={S.btnPrimary}
-            onClick={() => {
-              const usuario = USUARIOS[username.toLowerCase()];
-              if (usuario && usuario.password === password) {
-                setIsLoggedIn(true); setRolActual(usuario.rol);
-              } else { alert("Usuario o contraseña incorrectos"); }
-            }}
-          >
-            Entrar →
+          <button style={{ ...S.btnPrimary, opacity: entrando ? 0.6 : 1 }} disabled={entrando} onClick={entrar}>
+            {entrando ? "Entrando…" : "Entrar →"}
           </button>
         </div>
       </div>
@@ -925,7 +970,7 @@ export default function App() {
             {modoOscuro ? "☀️" : "🌙"}
           </button>
           <button
-            onClick={() => { setIsLoggedIn(false); setUsername(""); setPassword(""); }}
+            onClick={salir}
             style={{ ...S.btnSecondary, padding: "8px 12px", fontSize: 12 }}
           >
             Salir
@@ -1080,7 +1125,12 @@ export default function App() {
                       const [anio, mes, dia] = fechaSeleccionada.split("-");
                       const fechaFormateada = `${dia}/${mes}/${anio}`;
                       const totalDia = Object.entries(formData).reduce((sum, [, val]) => sum + parseInt(val || 0), 0);
-                      await addDoc(collection(db, "registros"), { fecha: fechaFormateada, negocio, totalDia, ...formData });
+                      try {
+                        await addDoc(collection(db, "registros"), { fecha: fechaFormateada, negocio, totalDia, ...formData });
+                      } catch (error) {
+                        alert(`❌ No se guardó el registro (${error.code || "error"}).`);
+                        return;
+                      }
                       setFormData({}); setNegocio(""); setFechaSeleccionada("");
                       cargarRegistros();
                       alert("✅ Registro guardado con éxito");

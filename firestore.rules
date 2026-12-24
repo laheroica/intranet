@@ -1,0 +1,23 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function esAdmin() {
+      return request.auth != null
+        && request.auth.token.email == 'admin@intranet.castresana.com.ar';
+    }
+    function esCargador() {
+      return request.auth != null
+        && request.auth.token.email == 'pame@intranet.castresana.com.ar';
+    }
+    function negocioDeCargador(datos) {
+      return datos.negocio in ['Felizcitas', 'Athlon 107', 'Athlon 24'];
+    }
+
+    match /registros/{id} {
+      allow read, delete: if esAdmin() || (esCargador() && negocioDeCargador(resource.data));
+      allow create: if esAdmin() || (esCargador() && negocioDeCargador(request.resource.data));
+      allow update: if esAdmin() || (esCargador()
+        && negocioDeCargador(resource.data) && negocioDeCargador(request.resource.data));
+    }
+  }
+}

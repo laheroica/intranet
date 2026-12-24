@@ -1,11 +1,8 @@
 /* service-worker.js — Intranet Negocios PWA */
-const CACHE_NAME = 'intranet-v2';
+const CACHE_NAME = 'intranet-v3';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
-  '/static/js/main.chunk.js',
-  '/static/js/bundle.js',
-  '/static/css/main.chunk.css',
   '/manifest.json'
 ];
 
@@ -44,6 +41,12 @@ self.addEventListener('fetch', (event) => {
     url.hostname.includes('googleapis.com')
   ) {
     return; // sin interceptar
+  }
+
+  // La página → primero la red, así toma siempre la última versión (caché solo sin conexión)
+  if (event.request.mode === 'navigate') {
+    event.respondWith(fetch(event.request).catch(() => caches.match('/index.html')));
+    return;
   }
 
   // Assets estáticos → cache-first
