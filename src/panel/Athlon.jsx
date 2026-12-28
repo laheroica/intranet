@@ -47,7 +47,7 @@ export default function Athlon({ mes }) {
   }));
   const etiquetas = doce.map(m => nombreMes(m.mes));
 
-  return <>
+  return <div className="p-athlon">
     <section className="p-tarjeta">
       <header className="p-cabeza">
         <h2>Athlon</h2>
@@ -77,5 +77,5 @@ export default function Athlon({ mes }) {
         etiquetas={datos.disciplinas.map(d => DISCIPLINAS[d.disciplina] || d.disciplina)} series={[{ nombre: "Alumnos", color: COLOR["Athlon 107"], valores: datos.disciplinas.map(d => d.cant) }]} />
       <Grafico titulo="Alumnos nuevos por mes" nota="Según la fecha de inicio" dinero={false} etiquetas={etiquetas} series={[{ nombre: "Nuevos", color: COLOR["Athlon 24"], valores: doce.map(m => m.nuevos) }]} />
     </div>}
-  </>;
+  </div>;
 }

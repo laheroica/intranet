@@ -21,7 +21,7 @@ export default function Grafico({ titulo, nota, tipo = "barras", etiquetas, seri
     <section className="p-tarjeta">
       <header className="p-cabeza"><h2>{titulo}</h2>{nota && <small>{nota}</small>}</header>
       {!conDatos ? <p className="p-suave">Todavía no hay datos para este gráfico.</p> : <>
-        <div style={{ height: alto, position: "relative" }}>
+        <div style={{ height: `var(--alto-grafico, ${alto}px)`, position: "relative" }}>
           <Forma
             data={{
               labels: etiquetas,

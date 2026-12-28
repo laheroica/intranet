@@ -85,7 +85,7 @@
 .p-conectar input { flex: 1 1 200px; }
 .p-nuevo { display: flex; gap: 8px; }
 .p-nuevo input { flex: 1; }
-.p-guardar { display: grid; gap: 8px; }
+.p-guardar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .p-tarjeta .p-nuevo + ul { margin-top: 8px; }
 .p-tarjeta ul + .p-suave { margin-top: 10px; }
 
@@ -249,3 +249,61 @@
 .d-ajustes details[open] summary { margin-bottom: 10px; }
 .panel .d-ajustes details h4 { margin: 16px 0 8px; }
 .panel .p-solo-cajas { color: var(--acento); }
+
+/* Pantallas anchas: el mismo contenido repartido en columnas para bajar menos. */
+@media (min-width: 1500px) {
+  .panel { max-width: none; padding: 0 8px; }
+  .p-barra { margin-bottom: 14px; padding-bottom: 8px; }
+  .p-cima { display: grid; grid-template-columns: minmax(300px, max-content) minmax(0, 1fr); gap: 0 28px; margin-bottom: 16px; }
+  .p-cima .p-mes, .p-cima .p-total { grid-column: 1; margin: 0; }
+  .p-cima .p-mes { justify-content: space-between; }
+  .p-cima .p-calle { display: contents; }
+  .p-cima .p-total { grid-row: 2; }
+  .p-cima .p-total strong { font-size: 44px; }
+  .p-cima .p-carteles { grid-column: 2; grid-row: 1 / 3; align-items: stretch; }
+  .p-lienzo { display: grid; grid-template-columns: minmax(700px, 2fr) minmax(0, 3fr); gap: 0 16px; align-items: start; }
+  .p-lienzo > * { min-width: 0; }
+  .p-zona-diario { grid-column: 1 / -1; }
+  .p-lienzo { --alto-grafico: 220px; }
+}
+@media (min-width: 2300px) {
+  .p-lienzo { --alto-grafico: clamp(140px, calc((100vh - 806px) / 3), 240px); grid-template-columns: minmax(700px, 21fr) minmax(0, 57fr) minmax(520px, 22fr); }
+  .p-lienzo .p-tarjeta { padding: 15px 18px; margin-bottom: 14px; }
+  .p-lienzo .p-cabeza { margin-bottom: 10px; }
+  .p-lienzo .p-graficos { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 14px; }
+  .p-lienzo .p-graficos .p-ancho { grid-column: auto; }
+  .p-lienzo .p-cuentas :is(th, td) { padding-block: 7px; }
+  .p-athlon { display: grid; grid-template-columns: minmax(440px, 1fr) minmax(0, 2fr); gap: 0 14px; align-items: start; }
+  .p-athlon:not(:has(> .p-graficos)) { grid-template-columns: minmax(0, 1fr); }
+  .p-athlon .p-graficos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .p-athlon .p-tarjeta .p-dos { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .p-athlon .p-compara { padding: 10px 12px; font-size: 14px; line-height: 1.35; }
+  .p-athlon .p-compara > strong { font-size: 26px; line-height: 1.2; }
+  .p-athlon .p-compara dl { gap: 2px 8px; margin-top: 6px; padding-top: 6px; }
+  .p-athlon .p-compara dt { overflow-wrap: normal; }
+  .p-athlon .p-compara dd { white-space: nowrap; }
+  .p-athlon .p-compara small { font-size: 12px; }
+
+  /* El diario ocupa el alto de las otras columnas y se recorre por dentro. */
+  .p-zona-diario { grid-column: auto; position: relative; align-self: stretch; min-height: calc(100vh - 380px); }
+  .p-zona-diario .diario { position: absolute; inset: 0 0 14px; margin: 0; padding: 16px 18px; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: var(--borde) transparent; border: 1px solid var(--borde); border-top: 3px solid var(--acento); border-radius: 18px; }
+  .panel .p-zona-diario .d-cabezal h2 { font-size: 26px; }
+  .p-zona-diario .d-seccion { margin-bottom: 20px; }
+  .panel .p-zona-diario .d-seccion > h3 { font-size: 18px; margin-bottom: 8px; }
+  .p-zona-diario .d-grilla { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .p-zona-diario .d-nota { flex-direction: row; border-radius: 14px; }
+  .p-zona-diario .d-nota > img { width: 150px; aspect-ratio: auto; min-height: 0; max-height: none; flex: none; align-self: stretch; height: auto; object-fit: cover; }
+  .p-zona-diario .d-principal > img { width: 40%; }
+  .p-zona-diario .d-nota .d-cuerpo { padding: 11px 14px; gap: 5px; }
+  .p-zona-diario .d-nota h4 { font-size: 16px; }
+  .p-zona-diario .d-principal h4 { font-size: 20px; }
+  .p-zona-diario .d-nota .d-bajada { font-size: 14px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .p-zona-diario .d-principal .d-bajada { -webkit-line-clamp: 4; }
+  .p-zona-diario .d-nota .d-etiquetas { display: none; }
+  .p-zona-diario .d-nota .p-boton { font-size: 13px; padding: 4px 10px; }
+}
+@media (min-width: 3000px) {
+  .p-athlon { grid-template-columns: minmax(640px, 34fr) minmax(0, 66fr); }
+  .p-athlon .p-graficos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .p-athlon .p-tarjeta .p-dos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -69,20 +69,28 @@ export default function Panel({ registros: cargados, negocios, sistebar }) {
       {vista === "tareas" && <Tareas {...propios} />}
       {vista === "links" && <Links {...propios} />}
       {vista === "inicio" && <>
+        <div className="p-cima">
         <div className="p-mes p-mes-grande">
           <button className="p-boton" onClick={() => setMes(moverMes(mes, -1))} aria-label="Mes anterior">‹</button>
           <strong>{new Date(`${mes}-15T12:00`).toLocaleDateString("es-AR", { month: "long", year: "numeric" })}</strong>
           <button className="p-boton" disabled={mes >= mesActual} onClick={() => setMes(moverMes(mes, 1))} aria-label="Mes siguiente">›</button>
         </div>
         {cargados.length ? <Negocios registros={registros} negocios={negocios} mes={mes} faltaSisteBar={sistebar.sesion === null} /> : <p className="p-aviso" role="status">Cargando la facturación…</p>}
+        </div>
+        <div className="p-lienzo">
+        <div>
         <div className="p-dos">
           <Hoy {...propios} irATareas={() => ir("tareas")} />
           <LinksRecientes items={propios.items} crear={acciones.crear} irALinks={() => ir("links")} />
         </div>
         <Bares mes={mes} sistebar={sistebar} />
+        </div>
+        <div>
         <Graficos registros={registros} negocios={negocios} mes={mes} datos={datosBares} />
         <Athlon mes={mes} />
-        <Diario />
+        </div>
+        <div className="p-zona-diario"><Diario /></div>
+        </div>
       </>}
     </div>
   );
