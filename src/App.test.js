@@ -4,6 +4,10 @@ import * as F from 'firebase/firestore';
 import App from './App';
 
 jest.mock('./firebase', () => ({ auth: {}, db: {} }));
+jest.mock('./panel/sistebar', () => ({ escucharSesion: (cb) => { cb(null); return () => {}; }, desconectar: async () => {}, conectar: jest.fn(), traerDatos: jest.fn() }));
+jest.mock('./panel/athlonSesion', () => ({ leerAthlon: async () => null, entrarAthlon: jest.fn(), salirAthlon: async () => {} }));
+jest.mock('./panel/almacen', () => ({ escuchar: (cb) => { cb([], false); return () => {}; }, crear: jest.fn(), cambiar: jest.fn(), borrar: jest.fn() }));
+jest.mock('./panel/almacenDiario', () => ({ escucharDiario: (cb) => { cb({ noticias: [], estado: {}, marcas: {}, ajustes: null }); return () => {}; }, marcar: jest.fn(), pedirActualizacion: jest.fn(), ultimaVisita: () => 0 }));
 jest.mock('react-chartjs-2', () => ({ Line: () => null, Bar: () => null }));
 jest.mock('firebase/auth', () => ({ onAuthStateChanged: jest.fn(), signInWithEmailAndPassword: jest.fn(), signOut: jest.fn() }));
 jest.mock('firebase/firestore', () => ({
@@ -33,7 +37,7 @@ test('sin sesión pide entrar y no lee datos', () => {
 
 test('con sesión guardada entra directo y Salir la cierra', async () => {
   conSesion('admin' + D); render(<App />);
-  expect(screen.getAllByText('Resumen General').length).toBeGreaterThan(0);
+  expect(screen.getByText('Mi panel')).toBeInTheDocument();
   await waitFor(() => expect(F.getDocs).toHaveBeenCalledWith('col'));
   fireEvent.click(screen.getByText('Salir'));
   expect(await screen.findByText(/Entrar/)).toBeInTheDocument();
@@ -42,6 +46,9 @@ test('con sesión guardada entra directo y Salir la cierra', async () => {
 test('el cargador solo consulta sus negocios', async () => {
   conSesion('pame' + D); render(<App />);
   await waitFor(() => expect(F.getDocs).toHaveBeenCalledTimes(3));
+  expect(screen.getByText('Resumen General')).toBeInTheDocument();
+  expect(screen.queryByText('Panel')).toBeNull();
+  expect(screen.queryByText('Agenda y notas')).toBeNull();
   expect(F.getDocs.mock.calls.map(c => c[0][2])).toEqual(['Felizcitas', 'Athlon 107', 'Athlon 24']);
 });
 
@@ -65,5 +72,5 @@ test('ingreso correcto e incorrecto', async () => {
   await screen.findByText(/Entrar →/);
   poner(' Admin ', 'buena');
   await waitFor(() => expect(A.signInWithEmailAndPassword).toHaveBeenLastCalledWith({}, 'admin' + D, 'buena'));
-  expect((await screen.findAllByText('Resumen General')).length).toBeGreaterThan(0);
+  expect(await screen.findByText('Mi panel')).toBeInTheDocument();
 });

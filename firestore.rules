@@ -13,6 +13,35 @@ service cloud.firestore {
       return datos.negocio in ['Felizcitas', 'Athlon 107', 'Athlon 24'];
     }
 
+    // Agenda, notas y links del panel de inicio: solo Alvaro.
+    match /panel/{id} {
+      allow read, write: if esAdmin();
+    }
+
+    // Diario: las noticias las escribe el servidor con un usuario propio; Alvaro solo escribe
+    // sus estados y sus ajustes. Ninguno puede borrar noticias.
+    // Crear primero el usuario "diario" en Authentication y recién después publicar esto.
+    function esDiario() {
+      return request.auth != null
+        && request.auth.token.email == 'diario@intranet.castresana.com.ar';
+    }
+    match /noticias/{id} {
+      allow read: if esAdmin() || esDiario();
+      allow create, update: if esDiario();
+    }
+    match /diarioEstados/{id} {
+      allow read: if esAdmin() || esDiario();
+      allow write: if esAdmin();
+    }
+    match /diarioCorridas/{id} {
+      allow read: if esAdmin();
+      allow create: if esDiario();
+    }
+    match /diario/{id} {
+      allow read: if esAdmin() || esDiario();
+      allow write: if (id == 'ajustes' && esAdmin()) || (id in ['estado', 'vistas'] && esDiario());
+    }
+
     match /registros/{id} {
       allow read, delete: if esAdmin() || (esCargador() && negocioDeCargador(resource.data));
       allow create: if esAdmin() || (esCargador() && negocioDeCargador(request.resource.data));

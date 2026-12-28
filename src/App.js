@@ -1,6 +1,11 @@
 /* eslint-disable */
 import { filtrarInforme } from "./informe";
-import React, { useState, useEffect } from "react";
+import Panel from "./panel/Panel";
+import { desconectar as desconectarSistebar } from "./panel/sistebar";
+import { salirAthlon } from "./panel/athlonSesion";
+import { useSistebar } from "./panel/useSistebar";
+import { combinarRegistros, esBar } from "./panel/calculos";
+import React, { useState, useEffect, useRef } from "react";
 import { auth, db } from "./firebase";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import {
@@ -31,7 +36,8 @@ import { saveAs } from "file-saver";
 ChartJS.register(LineElement, BarElement, PointElement, LinearScale, CategoryScale, Legend, Tooltip);
 
 // ─── Registrar Service Worker (PWA) ───────────────────────────────────────────
-if ("serviceWorker" in navigator) {
+// Solo en la versión publicada: probando en la compu dejaba guardada una versión vieja.
+if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker
       .register("/service-worker.js")
@@ -42,6 +48,13 @@ if ("serviceWorker" in navigator) {
 
 // ─── Tema: variables CSS ───────────────────────────────────────────────────────
 const TEMAS = {
+  // El oscuro de Alvaro, con los colores del panel.
+  noche: {
+    fondo: "#000000", superficie: "#152624", superficie2: "#1c312e", borde: "#294440",
+    texto: "#eef4f1", textoSuave: "#9db5ae", acento: "#f2b84b", acentoHover: "#d9a03a",
+    exito: "#5fd39a", peligro: "#ff8a7a", warning: "#f2b84b",
+    tablaPar: "#182b28", tablaImpar: "#152624", tablaHeader: "#1f3733",
+  },
   oscuro: {
     fondo: "#0f0f1a",
     superficie: "#1a1a2e",
@@ -108,8 +121,9 @@ export default function App() {
   useEffect(() => onAuthStateChanged(auth, (user) => {
     const rol = user ? rolDeEmail(user.email) : undefined;
     setRolActual(rol || "");
+    setSeccionActiva(rol === "admin" ? "panel" : "dashboard");
     setIsLoggedIn(!!rol);
-    if (!rol) setRegistros([]);
+    if (!rol) { registrosPropios.current = null; setRegistros([]); }
     setAuthListo(true);
   }), []);
 
@@ -133,28 +147,35 @@ export default function App() {
 
   const salir = async () => {
     setUsername(""); setPassword("");
+    await Promise.allSettled([desconectarSistebar(), salirAthlon()]);
     await signOut(auth);
   };
 
   // ── Tema ──────────────────────────────────────────────────────────────────
+  const [seccionActiva, setSeccionActiva] = useState("dashboard");
+  const enPanel = rolActual === "admin" && seccionActiva === "panel"; // el panel es siempre oscuro
   const [modoOscuro, setModoOscuro] = useState(() => {
     const saved = localStorage.getItem("modoOscuro");
     if (saved !== null) return saved === "true";
     return window.matchMedia("(prefers-color-scheme: dark)").matches;
   });
-  const t = modoOscuro ? TEMAS.oscuro : TEMAS.claro;
+  const t = rolActual === "admin" && (modoOscuro || enPanel) ? TEMAS.noche : modoOscuro ? TEMAS.oscuro : TEMAS.claro;
 
   useEffect(() => {
     localStorage.setItem("modoOscuro", modoOscuro);
     document.body.style.backgroundColor = t.fondo;
     document.body.style.color = t.texto;
-  }, [modoOscuro]);
+  }, [modoOscuro, t]);
 
   // ── Datos ─────────────────────────────────────────────────────────────────
   const [negocio, setNegocio] = useState("");
   const [formData, setFormData] = useState({});
   const [errors, setErrors] = useState({});
   const [registros, setRegistros] = useState([]);
+  const registrosPropios = useRef(null); // lo cargado en la intranet, sin lo que viene de SisteBar
+  const sistebar = useSistebar(isLoggedIn && rolActual === "admin");
+  const datosBares = useRef(null);
+  datosBares.current = sistebar.lectura?.datos || null;
   const [fechaSeleccionada, setFechaSeleccionada] = useState("");
   const [totalesMesActual, setTotalesMesActual] = useState({});
   const [mostrarAcumulados, setMostrarAcumulados] = useState(false);
@@ -168,7 +189,6 @@ export default function App() {
   const [modoEdicion, setModoEdicion] = useState(false);
   const [idEnEdicion, setIdEnEdicion] = useState(null);
   const [mostrarCargaDia, setMostrarCargaDia] = useState(false);
-  const [seccionActiva, setSeccionActiva] = useState("dashboard");
   const [ultimosDiasPorNegocio, setUltimosDiasPorNegocio] = useState({});
   const [registrosFiltrados, setRegistrosFiltrados] = useState([]);
   const [ultimaFechaGlobal, setUltimaFechaGlobal] = useState(null);
@@ -199,8 +219,8 @@ export default function App() {
   // ─── Negocios y medios ────────────────────────────────────────────────────
   const mediosPorNegocio = {
     Felizcitas: ["Efectivo", "TB Alvaro", "TB Deni", "TB Moni", "MP Alvaro", "MP Deni", "MP Moni", "BLP", "BNA"],
-    Terrazas: ["Efectivo", "Débito", "Crédito", "Prepaga", "QR"],
-    "El Popular": ["Efectivo", "Débito", "Crédito", "Prepaga", "QR"],
+    Terrazas: ["Efectivo", "Débito", "Crédito", "Prepaga", "QR", "Transferencia", "Otros", "Cuenta corriente"],
+    "El Popular": ["Efectivo", "Débito", "Crédito", "Prepaga", "QR", "Transferencia", "Otros", "Cuenta corriente"],
     "Athlon 107": ["Efectivo", "MP Alvaro"],
     "Athlon 24": ["Efectivo", "MP Deni"],
     Alquileres: ["Efectivo"],
@@ -231,6 +251,11 @@ export default function App() {
     }
   }, [isLoggedIn]);
 
+  // Cuando llega información nueva de SisteBar se recalcula todo, sin volver a bajar la intranet.
+  useEffect(() => {
+    if (registrosPropios.current) mostrarRegistros();
+  }, [sistebar.lectura]);
+
   useEffect(() => {
     if (ultimaFechaGlobal instanceof Date && !isNaN(ultimaFechaGlobal)) {
       setFiltroFechaHasta(ultimaFechaGlobal.toISOString().split("T")[0]);
@@ -258,7 +283,12 @@ export default function App() {
       alert(`❌ No se pudieron cargar los registros (${error.code || "error"}).`);
       return;
     }
-    const data = docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    registrosPropios.current = docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    mostrarRegistros();
+  };
+
+  const mostrarRegistros = () => {
+    const data = combinarRegistros(registrosPropios.current, datosBares.current);
 
     const agrupado = {};
     data.forEach(r => {
@@ -954,6 +984,7 @@ export default function App() {
         <div>
           <h1 style={{ fontSize: 18, fontWeight: 800, margin: 0 }}>📊 Intranet Negocios</h1>
           <p style={{ fontSize: 12, color: t.textoSuave, margin: 0 }}>
+            {seccionActiva === "panel" && "Mi panel"}
             {seccionActiva === "dashboard" && "Resumen General"}
             {seccionActiva === "carga" && "Carga de Datos"}
             {seccionActiva === "editar" && "Informes de cajas"}
@@ -962,13 +993,13 @@ export default function App() {
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          <button
+          {!enPanel && <button
             onClick={() => setModoOscuro(!modoOscuro)}
             style={{ ...S.btnSecondary, padding: "8px 12px", fontSize: 16 }}
             title="Cambiar tema"
           >
             {modoOscuro ? "☀️" : "🌙"}
-          </button>
+          </button>}
           <button
             onClick={salir}
             style={{ ...S.btnSecondary, padding: "8px 12px", fontSize: 12 }}
@@ -979,6 +1010,11 @@ export default function App() {
       </div>
 
       <div style={{ padding: "16px 16px 120px" }}>
+
+        {/* Pantalla de inicio de Alvaro: vive en src/panel */}
+        {enPanel && (
+          <Panel registros={registros} negocios={negocios} sistebar={sistebar} />
+        )}
 
         {/* ══════════════════════════════════════════════
             SECCIÓN 1: DASHBOARD / INICIO
@@ -1079,10 +1115,15 @@ export default function App() {
                   <label style={S.label}>Negocio</label>
                   <select style={S.select} value={negocio} onChange={e => setNegocio(e.target.value)}>
                     <option value="">Seleccionar negocio...</option>
-                    {negociosPermitidos.map(n => (
+                    {negociosPermitidos.filter(n => modoEdicion || !esBar(n)).map(n => (
                       <option key={n} value={n}>{n}</option>
                     ))}
                   </select>
+                  {rolActual === "admin" && !modoEdicion && (
+                    <p style={{ margin: 0, fontSize: 13, color: t.textoSuave }}>
+                      Terrazas y El Popular se cargan en <a href="https://sistebar.vercel.app/ventas/cierres" target="sistebar" style={{ color: t.acento }}>SisteBar</a> y aparecen acá solos.
+                    </p>
+                  )}
                 </div>
 
                 {negocio && mediosPorNegocio[negocio].map(medio => (
@@ -1220,8 +1261,10 @@ export default function App() {
                                   {formatoMoneda(r.totalDia)}
                                 </td>
                                 <td style={{ ...S.td(i % 2 === 0), textAlign: "center" }}>
-                                  <button style={S.btnEdit} onClick={() => editarRegistroPorId(r.id)}>✏️</button>
-                                  <button style={S.btnDanger} onClick={() => eliminarRegistro(r.id)}>🗑</button>
+                                  {r.deSistebar ? "SisteBar" : <>
+                                    <button style={S.btnEdit} onClick={() => editarRegistroPorId(r.id)}>✏️</button>
+                                    <button style={S.btnDanger} onClick={() => eliminarRegistro(r.id)}>🗑</button>
+                                  </>}
                                 </td>
                               </tr>
                             ))}
@@ -1364,8 +1407,10 @@ export default function App() {
                                 {formatoMoneda(r.totalDia)}
                               </td>
                               <td style={{ ...S.td(i % 2 === 0), textAlign: "center" }}>
-                                <button style={S.btnEdit} onClick={() => editarRegistroPorId(r.id)}>✏️ Editar</button>
-                                <button style={S.btnDanger} onClick={() => eliminarRegistro(r.id)}>🗑 Eliminar</button>
+                                {r.deSistebar ? "Se edita en SisteBar" : <>
+                                  <button style={S.btnEdit} onClick={() => editarRegistroPorId(r.id)}>✏️ Editar</button>
+                                  <button style={S.btnDanger} onClick={() => eliminarRegistro(r.id)}>🗑 Eliminar</button>
+                                </>}
                               </td>
                             </tr>
                           ))}
@@ -1619,7 +1664,9 @@ export default function App() {
       {/* ── Barra de navegación inferior (mobile y desktop) ── */}
       <div style={S.navBar}>
         {[
-          { id: "dashboard", icon: "🏠", label: "Inicio" },
+          ...(rolActual === "admin"
+            ? [{ id: "panel", icon: "🏠", label: "Panel" }, { id: "dashboard", icon: "🧾", label: "Resumen" }]
+            : [{ id: "dashboard", icon: "🏠", label: "Inicio" }]),
           { id: "carga", icon: "📅", label: "Carga" },
           { id: "editar", icon: "📋", label: "Informes" },
           { id: "evolucion", icon: "📈", label: "Anual" },
