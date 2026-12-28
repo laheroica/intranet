@@ -272,6 +272,7 @@
   .p-lienzo .p-cabeza { margin-bottom: 10px; }
   .p-lienzo .p-graficos { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 14px; }
   .p-lienzo .p-graficos .p-ancho { grid-column: auto; }
+  .p-lienzo .p-graficos > .p-ancho:first-child { grid-column: span 2; }
   .p-lienzo .p-cuentas :is(th, td) { padding-block: 7px; }
   .p-athlon { display: grid; grid-template-columns: minmax(440px, 1fr) minmax(0, 2fr); gap: 0 14px; align-items: start; }
   .p-athlon:not(:has(> .p-graficos)) { grid-template-columns: minmax(0, 1fr); }
@@ -303,6 +304,12 @@
   .p-zona-diario .d-nota .p-boton { font-size: 13px; padding: 4px 10px; }
 }
 @media (min-width: 3000px) {
+  /* Con SisteBar conectado son 8 gráficos: dos filas de cinco columnas, dos de ellos dobles. */
+  .p-lienzo .p-graficos:has(> :nth-child(8)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .p-lienzo .p-graficos:has(> :nth-child(8)) > .p-ancho { grid-column: span 2; }
+  .p-lienzo .p-graficos:has(> :nth-child(8)) .p-cabeza { flex-wrap: nowrap; justify-content: flex-start; }
+  .p-lienzo .p-graficos:has(> :nth-child(8)) .p-cabeza > * { white-space: nowrap; }
+  .p-lienzo .p-graficos:has(> :nth-child(8)) .p-cabeza small { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .p-athlon { grid-template-columns: minmax(640px, 34fr) minmax(0, 66fr); }
   .p-athlon .p-graficos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .p-athlon .p-tarjeta .p-dos { grid-template-columns: repeat(2, minmax(0, 1fr)); }

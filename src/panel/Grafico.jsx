@@ -19,7 +19,7 @@ export default function Grafico({ titulo, nota, tipo = "barras", etiquetas, seri
   const ejeNombre = { stacked: apilado, border: { display: false }, grid: { display: false }, ticks: { color: SUAVE, font: LETRA, maxRotation: 0, autoSkipPadding: 8 } };
   return (
     <section className="p-tarjeta">
-      <header className="p-cabeza"><h2>{titulo}</h2>{nota && <small>{nota}</small>}</header>
+      <header className="p-cabeza"><h2>{titulo}</h2>{nota && <small title={nota}>{nota}</small>}</header>
       {!conDatos ? <p className="p-suave">Todavía no hay datos para este gráfico.</p> : <>
         <div style={{ height: `var(--alto-grafico, ${alto}px)`, position: "relative" }}>
           <Forma

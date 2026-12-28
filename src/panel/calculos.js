@@ -53,6 +53,17 @@ export function totalesPorMes(registros, negocios, meses) {
   return meses.map(m => totales[m]);
 }
 
+// Los 12 meses del año de "mes" contra el año anterior; null en los meses que no llegaron.
+export function evolucionAnual(registros, negocio, mes, hoy = isoLocal()) {
+  const anio = Number(mes.slice(0, 4));
+  const de = (a) => {
+    const meses = mesesHasta(`${a}-12`, 12);
+    return totalesPorMes(registros, [negocio], meses).map((v, i) => (meses[i] > hoy.slice(0, 7) ? null : v));
+  };
+  const actual = de(anio);
+  return { anio, actual, anterior: de(anio - 1), total: actual.reduce((s, v) => s + (v || 0), 0) };
+}
+
 // Promedio por día de la semana (lunes primero), contando solo los días con carga.
 export function promedioSemanal(registros, negocio, meses) {
   const porDia = {};

@@ -1,4 +1,4 @@
-import {
+import { evolucionAnual,
   cambioDeEstado, combinarRegistros, compararAthlon, deudaPorPlazo, estadoDe, facturacionDiaria, facturacionPanel, facturacionPorNegocio,
   itemsDelDia, leerLinks, promedioSemanal, resumenBar, totalesPorMes,
 } from './calculos';
@@ -123,4 +123,12 @@ test('en el panel los bares facturan lo mismo que Ventas de SisteBar', () => {
   expect(totalesPorMes(lista, ['Terrazas'], meses)).toEqual([0, 5, 127.5, 18]);
   expect(totalesPorMes(lista, ['Felizcitas'], meses)).toEqual([0, 0, 7, 0]);
   expect(facturacionPanel(propios, null)).toBe(propios);
+});
+
+test('la evolución anual compara con el año anterior y deja vacíos los meses que faltan', () => {
+  const r = (fecha, totalDia, negocio = 'Felizcitas') => ({ negocio, fecha, totalDia });
+  const e = evolucionAnual([r('05/01/2026', 10), r('06/01/2026', 5), r('01/02/2026', 9, 'Terrazas'), r('31/12/2025', 7)], 'Felizcitas', '2026-02', '2026-03-10');
+  expect(e.actual).toEqual([15, 0, 0, ...Array(9).fill(null)]);
+  expect(e.anterior[11]).toBe(7);
+  expect([e.anio, e.total]).toEqual([2026, 15]);
 });
