@@ -106,6 +106,20 @@
 .p-etiqueta { font-size: 12px; color: var(--suave); border: 1px solid var(--borde); border-radius: 6px; padding: 1px 7px; margin-top: 2px; }
 .p-editando { flex-direction: column; align-items: stretch; }
 
+/* Gráficos: al tocarlos se abren grandes en el medio. */
+.g-chico { position: relative; cursor: zoom-in; }
+.g-pie { position: relative; }
+.g-pie > .p-mini { position: absolute; top: 6px; right: 0; }
+.g-grande { width: min(1700px, 94vw); max-width: none; max-height: 94vh; margin: auto; padding: 0; border: 1px solid var(--borde); border-radius: 20px; background: var(--superficie); color: var(--texto); }
+.g-grande::backdrop { background: rgba(0, 0, 0, .75); }
+.g-grande > div { padding: 24px 28px; }
+.g-grande header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 16px; }
+.panel .g-grande h2 { font-size: 26px; }
+.panel .g-grande header small { font-size: 15px; }
+.g-grande header .p-boton { margin-left: auto; }
+.g-lienzo { position: relative; height: min(68vh, 850px); }
+@media (max-width: 560px) { .g-grande > div { padding: 16px; } .panel .g-grande h2 { font-size: 20px; } .g-lienzo { height: 60vh; } }
+
 /* Las tareas van sobre blanco, con la prioridad en color. */
 .p-blanco { --fondo: #fff; --superficie: #fff; --alta: #eef2f0; --borde: #cfd9d5; --texto: #14201e; --suave: #55645f; --acento: #8a5600; --sube: #147a48; --baja: #b3261e; color: var(--texto); color-scheme: light; }
 .panel .p-blanco .p-principal { background: #f2b84b; border-color: #f2b84b; }
@@ -341,7 +355,7 @@
   .p-lienzo .p-graficos:has(> :nth-child(9)) > .p-ancho { grid-column: span 2; }
   .p-lienzo .p-graficos:has(> :nth-child(9)) .p-cabeza { flex-wrap: nowrap; justify-content: flex-start; }
   .p-lienzo .p-graficos:has(> :nth-child(9)) .p-cabeza > * { white-space: nowrap; }
-  .p-lienzo .p-graficos:has(> :nth-child(9)) h2 { font-size: 16.5px; }
+  .p-lienzo .p-graficos:has(> :nth-child(9)) .p-cabeza h2 { font-size: 16.5px; }
   .p-lienzo .p-graficos:has(> :nth-child(9)) .p-cabeza small { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .p-athlon { grid-template-columns: minmax(640px, 34fr) minmax(0, 66fr); }
   .p-athlon .p-graficos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
