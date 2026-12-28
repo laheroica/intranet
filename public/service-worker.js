@@ -1,5 +1,5 @@
 /* service-worker.js — Intranet Negocios PWA */
-const CACHE_NAME = 'intranet-v3';
+const CACHE_NAME = 'intranet-v4';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -43,9 +43,19 @@ self.addEventListener('fetch', (event) => {
     return; // sin interceptar
   }
 
+  // Datos propios (Athlon, diario) → siempre red, nunca guardados
+  if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) return;
+
   // La página → primero la red, así toma siempre la última versión (caché solo sin conexión)
   if (event.request.mode === 'navigate') {
-    event.respondWith(fetch(event.request).catch(() => caches.match('/index.html')));
+    event.respondWith(fetch(event.request).then((response) => {
+      // Se renueva la copia para que sin conexión se vea la última versión abierta
+      if (response.ok && response.type === 'basic') {
+        const clone = response.clone();
+        event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', clone)));
+      }
+      return response;
+    }).catch(() => caches.match('/index.html')));
     return;
   }
 
