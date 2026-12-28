@@ -106,6 +106,25 @@
 .p-etiqueta { font-size: 12px; color: var(--suave); border: 1px solid var(--borde); border-radius: 6px; padding: 1px 7px; margin-top: 2px; }
 .p-editando { flex-direction: column; align-items: stretch; }
 
+/* Las tareas van sobre blanco, con la prioridad en color. */
+.p-blanco { --fondo: #fff; --superficie: #fff; --alta: #eef2f0; --borde: #cfd9d5; --texto: #14201e; --suave: #55645f; --acento: #8a5600; --sube: #147a48; --baja: #b3261e; color: var(--texto); color-scheme: light; }
+.panel .p-blanco .p-principal { background: #f2b84b; border-color: #f2b84b; }
+.panel .p-blanco .p-estado[data-estado="en_espera"] { border-color: #6a4fd0; color: #5a3fc0; }
+.p-blanco .p-nuevo { flex-wrap: wrap; align-items: center; }
+.p-blanco .p-nuevo input { flex: 1 1 200px; }
+[data-prioridad="urgente"] { --prioridad: #d32222; --tinte: #fde9e8; --letra: #a81515; }
+[data-prioridad="importante"] { --prioridad: #f07800; --tinte: #fff0de; --letra: #964600; }
+[data-prioridad="normal"] { --prioridad: #46514e; --tinte: #f0f3f2; --letra: #2b3432; }
+.p-item[data-prioridad] { background: var(--tinte); border: 0; border-left: 7px solid var(--prioridad); border-radius: 8px; padding: 9px 12px; margin-top: 7px; }
+.p-item[data-prioridad] .p-texto { color: var(--letra); font-weight: 650; }
+.panel .p-item[data-prioridad] .p-estado { background: #fff; }
+.p-prioridad { display: inline-flex; align-items: center; gap: 2px; }
+.p-prioridad button { width: 26px; height: 26px; padding: 0; border: 5px solid transparent; border-radius: 50%; background: var(--prioridad) padding-box; cursor: pointer; opacity: .45; }
+.p-prioridad button:hover { opacity: .8; }
+.p-prioridad button[aria-pressed="true"] { opacity: 1; box-shadow: inset 0 0 0 1px transparent, 0 0 0 2px var(--prioridad); border-width: 4px; }
+.p-prioridad small { margin-left: 6px; min-width: 72px; }
+@media (max-width: 560px) { .p-prioridad small { display: none; } }
+
 .p-agenda { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 0 16px; }
 .p-calendario { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; text-align: center; }
 .p-calendario span { color: var(--suave); font-size: 13px; padding: 4px 0; }
@@ -142,6 +161,10 @@
 .panel :is(.p-error, .p-aviso) { padding: 9px 14px; margin-bottom: 16px; }
 .p-error { border-color: var(--baja); }
 
+@media (min-width: 700px) {
+  .p-retomar .p-guardar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .p-retomar ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
+}
 @media (max-width: 900px) {
   .p-dos, .p-graficos, .p-agenda { grid-template-columns: minmax(0, 1fr); }
   .p-tablero { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -263,7 +286,14 @@
   .p-cima .p-carteles { grid-column: 2; grid-row: 1 / 3; align-items: stretch; }
   .p-lienzo { display: grid; grid-template-columns: minmax(700px, 2fr) minmax(0, 3fr); gap: 0 16px; align-items: start; }
   .p-lienzo > * { min-width: 0; }
-  .p-zona-diario { grid-column: 1 / -1; }
+  .p-lienzo .p-blanco .p-cuerpo { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+  .p-lienzo .p-blanco .p-texto { flex: 1 1 200px; width: auto; }
+  .p-lienzo .p-blanco .p-item { align-items: center; padding-block: 6px; }
+  .p-lienzo .p-blanco .p-item input[type="checkbox"] { margin: 0; }
+  .p-zona-diario, .p-zona-links { grid-column: 1 / -1; }
+  .p-retomar { display: grid; grid-template-columns: minmax(380px, 1fr) minmax(0, 2fr); gap: 0 28px; align-items: start; }
+  .p-retomar .p-cabeza { grid-column: 1 / -1; }
+  .p-retomar .p-guardar { grid-template-columns: minmax(0, 1fr); }
   .p-lienzo { --alto-grafico: 220px; }
 }
 @media (min-width: 2300px) {
@@ -272,7 +302,6 @@
   .p-lienzo .p-cabeza { margin-bottom: 10px; }
   .p-lienzo .p-graficos { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 14px; }
   .p-lienzo .p-graficos .p-ancho { grid-column: auto; }
-  .p-lienzo .p-graficos > .p-ancho:first-child { grid-column: span 2; }
   .p-lienzo .p-cuentas :is(th, td) { padding-block: 7px; }
   .p-athlon { display: grid; grid-template-columns: minmax(440px, 1fr) minmax(0, 2fr); gap: 0 14px; align-items: start; }
   .p-athlon:not(:has(> .p-graficos)) { grid-template-columns: minmax(0, 1fr); }
@@ -284,6 +313,9 @@
   .p-athlon .p-compara dt { overflow-wrap: normal; }
   .p-athlon .p-compara dd { white-space: nowrap; }
   .p-athlon .p-compara small { font-size: 12px; }
+
+  .p-zona-links { order: 1; } /* franja al pie, debajo de las tres columnas */
+  .p-retomar ul { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
   /* El diario ocupa el alto de las otras columnas y se recorre por dentro. */
   .p-zona-diario { grid-column: auto; position: relative; align-self: stretch; min-height: calc(100vh - 380px); }
@@ -304,12 +336,13 @@
   .p-zona-diario .d-nota .p-boton { font-size: 13px; padding: 4px 10px; }
 }
 @media (min-width: 3000px) {
-  /* Con SisteBar conectado son 8 gráficos: dos filas de cinco columnas, dos de ellos dobles. */
-  .p-lienzo .p-graficos:has(> :nth-child(8)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .p-lienzo .p-graficos:has(> :nth-child(8)) > .p-ancho { grid-column: span 2; }
-  .p-lienzo .p-graficos:has(> :nth-child(8)) .p-cabeza { flex-wrap: nowrap; justify-content: flex-start; }
-  .p-lienzo .p-graficos:has(> :nth-child(8)) .p-cabeza > * { white-space: nowrap; }
-  .p-lienzo .p-graficos:has(> :nth-child(8)) .p-cabeza small { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* Con SisteBar conectado son 9 gráficos: dos filas de seis columnas, tres de ellos dobles. */
+  .p-lienzo .p-graficos:has(> :nth-child(9)) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .p-lienzo .p-graficos:has(> :nth-child(9)) > .p-ancho { grid-column: span 2; }
+  .p-lienzo .p-graficos:has(> :nth-child(9)) .p-cabeza { flex-wrap: nowrap; justify-content: flex-start; }
+  .p-lienzo .p-graficos:has(> :nth-child(9)) .p-cabeza > * { white-space: nowrap; }
+  .p-lienzo .p-graficos:has(> :nth-child(9)) h2 { font-size: 16.5px; }
+  .p-lienzo .p-graficos:has(> :nth-child(9)) .p-cabeza small { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .p-athlon { grid-template-columns: minmax(640px, 34fr) minmax(0, 66fr); }
   .p-athlon .p-graficos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .p-athlon .p-tarjeta .p-dos { grid-template-columns: repeat(2, minmax(0, 1fr)); }

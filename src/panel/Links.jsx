@@ -45,7 +45,7 @@ export function GuardarLinks({ items, crear, completo }) {
 export function LinksRecientes({ items, crear, irALinks }) {
   const pendientes = deLinks(items).filter(l => !l.visto);
   return (
-    <section className="p-tarjeta">
+    <section className="p-tarjeta p-retomar">
       <header className="p-cabeza"><h2>Links para retomar</h2><small>{pendientes.length}</small>
         <span className="p-derecha"><button className="p-boton" onClick={irALinks}>Ver links</button></span></header>
       <GuardarLinks items={items} crear={crear} />

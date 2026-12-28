@@ -266,6 +266,12 @@ export const estadoDe = (i) => (ESTADOS[i.estado] ? i.estado : i.hecho ? "comple
 // "hecho" se guarda junto con el estado para que las dos cosas nunca se contradigan.
 export const cambioDeEstado = (estado, hoy = isoLocal()) => ({ estado, hecho: estado === "completada", completada: estado === "completada" ? hoy : "" });
 
+// De más a menos urgente. Las tareas anteriores, sin prioridad guardada, quedan como normales.
+export const PRIORIDADES = { urgente: "Urgente", importante: "Importante", normal: "Normal" };
+export const prioridadDe = (i) => (PRIORIDADES[i.prioridad] ? i.prioridad : "normal");
+const peso = (i) => (i.tipo === "pendiente" ? Object.keys(PRIORIDADES).indexOf(prioridadDe(i)) : 3); // notas e ideas, al final
+export const ordenTareas = (x, y) => peso(x) - peso(y) || (x.fecha || "9999").localeCompare(y.fecha || "9999") || x.creado - y.creado;
+
 // Lo que se ve al tocar un día. Los pendientes viejos sin tachar aparecen en hoy.
 export function itemsDelDia(items, dia, hoy = isoLocal()) {
   const agenda = items.filter(i => i.tipo !== "link");

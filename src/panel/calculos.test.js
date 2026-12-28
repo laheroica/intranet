@@ -1,4 +1,4 @@
-import { evolucionAnual,
+import { evolucionAnual, ordenTareas, prioridadDe,
   cambioDeEstado, combinarRegistros, compararAthlon, deudaPorPlazo, estadoDe, facturacionDiaria, facturacionPanel, facturacionPorNegocio,
   itemsDelDia, leerLinks, promedioSemanal, resumenBar, totalesPorMes,
 } from './calculos';
@@ -131,4 +131,11 @@ test('la evolución anual compara con el año anterior y deja vacíos los meses 
   expect(e.actual).toEqual([15, 0, 0, ...Array(9).fill(null)]);
   expect(e.anterior[11]).toBe(7);
   expect([e.anio, e.total]).toEqual([2026, 15]);
+});
+
+test('las tareas van de urgente a normal y las viejas quedan como normales', () => {
+  const t = (id, prioridad, fecha = '2026-12-28') => ({ id, tipo: 'pendiente', prioridad, fecha, creado: 1 });
+  const lista = [t('vieja', undefined, '2026-12-01'), t('naranja', 'importante'), t('roja', 'urgente'), t('gris', 'normal')];
+  expect(lista.sort(ordenTareas).map(i => i.id)).toEqual(['roja', 'naranja', 'vieja', 'gris']);
+  expect(prioridadDe({})).toBe('normal');
 });

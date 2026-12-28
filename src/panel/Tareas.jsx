@@ -1,10 +1,20 @@
 import React, { useState } from "react";
-import { cambioDeEstado, estadoDe, ESTADOS, isoLocal, itemsDelDia, moverMes, sumarDias } from "./calculos";
+import { cambioDeEstado, estadoDe, ESTADOS, isoLocal, itemsDelDia, moverMes, ordenTareas, prioridadDe, PRIORIDADES, sumarDias } from "./calculos";
 
 const TIPOS = { pendiente: "Tarea", nota: "Nota", idea: "Idea" };
 const VISIBLES = 8;
 const corta = (iso) => `${iso.slice(8)}/${iso.slice(5, 7)}`;
 export const pideCompletada = (i) => i.tipo === "pendiente" && estadoDe(i) === "completada";
+
+// Tres botones de color: colorado, naranja y gris oscuro.
+function Prioridad({ valor, elegir, de }) {
+  return (
+    <span className="p-prioridad" role="group" aria-label={`Prioridad de ${de}`}>
+      {Object.entries(PRIORIDADES).map(([id, n]) => <button key={id} type="button" data-prioridad={id} aria-pressed={valor === id} aria-label={n} title={n} onClick={() => elegir(id)} />)}
+      <small>{PRIORIDADES[valor]}</small>
+    </span>
+  );
+}
 
 export function Item({ item, cambiar, borrar, conFecha }) {
   const [edicion, setEdicion] = useState(null);
@@ -28,7 +38,7 @@ export function Item({ item, cambiar, borrar, conFecha }) {
     </li>
   );
   return (
-    <li className={`p-item ${lista ? "p-hecho" : ""}`} draggable={tarea} onDragStart={e => e.dataTransfer.setData("text/plain", item.id)}>
+    <li className={`p-item ${lista ? "p-hecho" : ""}`} data-prioridad={tarea && !lista ? prioridadDe(item) : undefined} draggable={tarea} onDragStart={e => e.dataTransfer.setData("text/plain", item.id)}>
       {tarea
         ? <input type="checkbox" checked={lista} aria-label={`Completada: ${item.texto}`} onChange={() => cambiar(item.id, cambioDeEstado(lista ? "por_hacer" : "completada"))} />
         : <span className="p-etiqueta">{TIPOS[item.tipo]}</span>}
@@ -40,6 +50,7 @@ export function Item({ item, cambiar, borrar, conFecha }) {
           {tarea && <select className="p-estado" data-estado={estado} aria-label={`Estado de: ${item.texto}`} value={estado} onChange={e => cambiar(item.id, cambioDeEstado(e.target.value))}>
             {Object.entries(ESTADOS).map(([id, n]) => <option key={id} value={id}>{id === "completada" ? "Completada" : n}</option>)}
           </select>}
+          {tarea && !lista && <Prioridad valor={prioridadDe(item)} de={item.texto} elegir={prioridad => cambiar(item.id, { prioridad })} />}
           {tarea && !lista && item.fecha !== sumarDias(hoy, 1) && <button className="p-mini" onClick={() => cambiar(item.id, { fecha: sumarDias(hoy, 1) })}>A mañana</button>}
         </span>
       </div>
@@ -50,12 +61,14 @@ export function Item({ item, cambiar, borrar, conFecha }) {
 export function Nuevo({ crear, dia, lugar }) {
   const [texto, setTexto] = useState("");
   const [tipo, setTipo] = useState("pendiente");
+  const [prioridad, setPrioridad] = useState("normal");
   const agregar = async (e) => {
     e.preventDefault();
     const escrito = texto.trim();
     if (!escrito) return;
-    setTexto("");
-    if (!await crear({ tipo, texto: escrito, fecha: dia, ...(tipo === "pendiente" ? cambioDeEstado("por_hacer") : {}) })) setTexto(t => t || escrito);
+    setTexto(""); setPrioridad("normal");
+    const bien = await crear({ tipo, texto: escrito, fecha: dia, ...(tipo === "pendiente" ? { ...cambioDeEstado("por_hacer"), prioridad } : {}) });
+    if (!bien) { setTexto(t => t || escrito); setPrioridad(prioridad); }
   };
   return (
     <form className="p-nuevo" onSubmit={agregar}>
@@ -63,19 +76,18 @@ export function Nuevo({ crear, dia, lugar }) {
       <select aria-label="Tipo" value={tipo} onChange={e => setTipo(e.target.value)}>
         {Object.entries(TIPOS).map(([id, n]) => <option key={id} value={id}>{n}</option>)}
       </select>
+      {tipo === "pendiente" && <Prioridad valor={prioridad} de="la tarea nueva" elegir={setPrioridad} />}
       <button className="p-boton p-principal">Agregar</button>
     </form>
   );
 }
 
-const orden = (x, y) => (x.fecha || "9999").localeCompare(y.fecha || "9999") || x.creado - y.creado;
-
 export function Hoy({ items, irATareas, ...acciones }) {
   const hoy = isoLocal();
   const { atrasados, delDia } = itemsDelDia(items, hoy, hoy);
-  const lista = [...atrasados, ...[...delDia].sort((x, y) => pideCompletada(x) - pideCompletada(y) || orden(x, y))];
+  const lista = [...atrasados, ...delDia].sort((x, y) => pideCompletada(x) - pideCompletada(y) || ordenTareas(x, y));
   return (
-    <section className="p-tarjeta">
+    <section className="p-tarjeta p-blanco">
       <header className="p-cabeza"><h2>Hoy</h2><small>{new Date().toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" })}</small>
         <span className="p-derecha"><button className="p-boton" onClick={irATareas}>Ver tareas</button></span></header>
       <Nuevo crear={acciones.crear} dia={hoy} lugar="hoy" />
@@ -125,14 +137,14 @@ export default function Tareas({ items, ...acciones }) {
           })}
         </div>
       </section>
-      <section className="p-tarjeta">
+      <section className="p-tarjeta p-blanco">
         <header className="p-cabeza"><h2>Para {nombreDia}</h2>
           <span className="p-derecha">
             <button className="p-boton" aria-pressed={dia === hoy} onClick={() => elegir(hoy)}>Hoy</button>
             <button className="p-boton" aria-pressed={dia === manana} onClick={() => elegir(manana)}>Mañana</button>
           </span></header>
         <Nuevo crear={acciones.crear} dia={dia} lugar={nombreDia} />
-        <ul>{[...delDia].sort(orden).map(i => <Item key={i.id} item={i} {...acciones} />)}</ul>
+        <ul>{[...delDia].sort((x, y) => pideCompletada(x) - pideCompletada(y) || ordenTareas(x, y)).map(i => <Item key={i.id} item={i} {...acciones} />)}</ul>
         {!delDia.length && <p className="p-suave">Nada anotado para {nombreDia}.</p>}
       </section>
     </div>
@@ -141,10 +153,10 @@ export default function Tareas({ items, ...acciones }) {
       {Object.entries(ESTADOS).map(([id, nombre]) => {
         const completas = id === "completada";
         const lista = tareas.filter(i => estadoDe(i) === id)
-          .sort(completas ? (x, y) => (y.completada || "").localeCompare(x.completada || "") || y.creado - x.creado : orden);
+          .sort(completas ? (x, y) => (y.completada || "").localeCompare(x.completada || "") || y.creado - x.creado : ordenTareas);
         const visibles = completas && !todas ? lista.slice(0, VISIBLES) : lista;
         return (
-          <section key={id} className={`p-columna ${encima === id ? "p-encima" : ""}`} data-estado={id}
+          <section key={id} className={`p-columna p-blanco ${encima === id ? "p-encima" : ""}`} data-estado={id}
             onDragOver={e => { e.preventDefault(); setEncima(id); }} onDragLeave={() => setEncima("")} onDrop={e => soltar(e, id)}>
             <h3>{nombre} <small>{lista.length}</small></h3>
             <ul>{visibles.map(i => <Item key={i.id} item={i} conFecha {...acciones} />)}</ul>

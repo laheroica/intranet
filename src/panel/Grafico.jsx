@@ -8,7 +8,7 @@ const LETRA = { family: "'Instrument Sans Variable', sans-serif", size: 12 };
 
 // Título, gráfico y la misma información en tabla.
 // series: [{ nombre, valores, color }]; un color por serie, o uno por barra si es una lista.
-export default function Grafico({ titulo, nota, tipo = "barras", etiquetas, series, apilado, horizontal, dinero = true, alto = 260 }) {
+export default function Grafico({ titulo, nota, tipo = "barras", etiquetas, series, apilado, horizontal, puntos, dinero = true, alto = 260 }) {
   const Forma = tipo === "linea" ? Line : Bar;
   const valor = dinero ? plata : (v) => v.toLocaleString("es-AR");
   const conDatos = series.some(s => s.valores.some(v => v));
@@ -28,7 +28,7 @@ export default function Grafico({ titulo, nota, tipo = "barras", etiquetas, seri
               datasets: series.map(s => ({
                 label: s.nombre, data: s.valores, backgroundColor: s.color, borderColor: tipo === "linea" ? s.color : FONDO,
                 ...(tipo === "linea"
-                  ? { borderWidth: 2, pointRadius: 0, pointHoverRadius: 5, tension: 0.25 }
+                  ? { borderWidth: 2, pointRadius: puntos ? 4 : 0, pointHoverRadius: puntos ? 6 : 5, tension: 0.25 }
                   : { borderWidth: apilado ? 1 : 0, borderRadius: apilado ? 0 : 4, maxBarThickness: 34, categoryPercentage: 0.75, barPercentage: 0.92 }),
               })),
             }}

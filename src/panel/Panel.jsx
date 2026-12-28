@@ -79,16 +79,14 @@ export default function Panel({ registros: cargados, negocios, sistebar }) {
         </div>
         <div className="p-lienzo">
         <div>
-        <div className="p-dos">
-          <Hoy {...propios} irATareas={() => ir("tareas")} />
-          <LinksRecientes items={propios.items} crear={acciones.crear} irALinks={() => ir("links")} />
-        </div>
+        <Hoy {...propios} irATareas={() => ir("tareas")} />
         <Bares mes={mes} sistebar={sistebar} />
         </div>
         <div>
         <Graficos registros={registros} negocios={negocios} mes={mes} datos={datosBares} />
         <Athlon mes={mes} />
         </div>
+        <div className="p-zona-links"><LinksRecientes items={propios.items} crear={acciones.crear} irALinks={() => ir("links")} /></div>
         <div className="p-zona-diario"><Diario /></div>
         </div>
       </>}
