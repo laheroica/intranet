@@ -16,6 +16,19 @@ const SISTEMAS = [
   { id: "sistathlon", nombre: "Athlon", url: "https://sistathlon.castresana.com.ar" },
   { id: "sistebar", nombre: "SisteBar", url: "https://sistebar.vercel.app" },
 ];
+// Programa de la PC (Athlon/Media/Factory/PROCESAR.bat): lo abre Windows por la dirección propia
+// "athlon-historias:", registrada en HKCU/Software/Classes. En el celular no existe, así que no se muestra.
+const EN_WINDOWS = /Windows/.test(navigator.userAgent);
+const LogoInstagram = () => (
+  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+    <defs><linearGradient id="p-insta" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stopColor="#feda75" /><stop offset=".3" stopColor="#fa7e1e" /><stop offset=".55" stopColor="#d62976" /><stop offset=".8" stopColor="#962fbf" /><stop offset="1" stopColor="#4f5bd5" />
+    </linearGradient></defs>
+    <rect width="24" height="24" rx="6" fill="url(#p-insta)" />
+    <g fill="none" stroke="#fff" strokeWidth="1.8"><rect x="4.5" y="4.5" width="15" height="15" rx="4.5" /><circle cx="12" cy="12" r="3.6" /></g>
+    <circle cx="16.3" cy="7.7" r="1.1" fill="#fff" />
+  </svg>
+);
 const VISTAS = [["inicio", "Inicio"], ["tareas", "Tareas"], ["links", "Links"]];
 
 // Si el sistema ya está abierto desde el panel, va a esa pestaña sin recargarla.
@@ -60,7 +73,7 @@ export default function Panel({ registros: cargados, negocios, sistebar }) {
     <div className="panel">
       <nav className="p-barra" aria-label="Panel">
         <div>{VISTAS.map(([id, n]) => <button key={id} className="p-solapa" aria-current={vista === id ? "page" : undefined} onClick={() => ir(id)}>{n}</button>)}</div>
-        <div>{SISTEMAS.map(s => <a key={s.id} className="p-boton" href={s.url} target={s.id} onClick={e => abrirSistema(e, s)}>Abrir {s.nombre} ↗</a>)}</div>
+        <div>{EN_WINDOWS && <a className="p-boton p-con-logo" href="athlon-historias:abrir" title="Abre el armador de historias de Athlon en esta computadora"><LogoInstagram />Media Factory</a>}{SISTEMAS.map(s => <a key={s.id} className="p-boton" href={s.url} target={s.id} onClick={e => abrirSistema(e, s)}>Abrir {s.nombre} ↗</a>)}</div>
       </nav>
 
       {error && <p className="p-error" role="alert">{error}</p>}

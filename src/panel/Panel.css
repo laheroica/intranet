@@ -28,6 +28,7 @@
 
 .p-barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 18px; border-bottom: 1px solid var(--borde); padding-bottom: 12px; }
 .p-barra > div { display: flex; gap: 8px; }
+.p-con-logo { display: inline-flex; align-items: center; gap: 7px; }
 .p-solapa { font-size: 20px; font-weight: 600; color: var(--suave); background: none; border: 0; border-radius: 8px; padding: 6px 10px; cursor: pointer; }
 .p-solapa:hover { color: var(--texto); }
 .p-solapa[aria-current] { color: var(--acento); }
